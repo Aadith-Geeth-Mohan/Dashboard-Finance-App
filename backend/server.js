@@ -19,7 +19,25 @@ const app  = express();
 const PORT = process.env.PORT || 5000;
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:3000' }));
+// Normalise CLIENT_URL: strip trailing slashes, ensure https:// prefix if missing
+const rawOrigin = process.env.CLIENT_URL || 'http://localhost:3000';
+const allowedOrigin = rawOrigin
+  .split(',')
+  .map(o => {
+    o = o.trim().replace(/\/+$/, '');           // trim & strip trailing slash
+    if (o && !o.startsWith('http')) o = 'https://' + o;  // add scheme if missing
+    return o;
+  })
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, cb) => {
+    // allow server-to-server (no origin) and any listed origin
+    if (!origin || allowedOrigin.includes(origin)) return cb(null, true);
+    cb(new Error(`CORS: origin ${origin} not allowed`));
+  },
+  credentials: true,
+}));
 app.use(express.json());
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
